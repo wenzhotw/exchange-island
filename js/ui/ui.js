@@ -241,6 +241,7 @@ export class UI {
     document.body.classList.add('ready');
   }
   plain() {
+    this.flat = true;
     const p = Object.assign(document.createElement('p'), { id: 'nogl', textContent: '這台裝置無法顯示 3D 地圖，改用文字清單，學校資訊完整相同。' });
     $('#top').after(p);
   }
@@ -319,7 +320,7 @@ export class UI {
     let at = null;
     p.addEventListener('pointerdown', e => {
       this.dragged = false;
-      if (!this.tall || !e.target.closest('.hd') || e.target.closest('button:not(.grip),input,select,a')) return;
+      if (!this.tall || this.flat || !e.target.closest('.hd') || e.target.closest('button:not(.grip),input,select,a')) return;
       at = { grip: !!e.target.closest('.grip'), y: e.clientY, h: p.getBoundingClientRect().height / this.zoom, last: e.clientY, t: e.timeStamp, v: 0 };
       at.now = at.h;
     });
