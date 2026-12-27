@@ -1,0 +1,17 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='240' height='150' fill='none'>
+<g fill='#ffe7a3' opacity='.55'>
+<circle cx='28' cy='30' r='15'/>
+<circle cx='176' cy='104' r='20'/>
+<circle cx='72' cy='20' r='4'/>
+<circle cx='88' cy='32' r='4'/>
+<circle cx='98' cy='48' r='4'/>
+<circle cx='222' cy='30' r='5'/>
+<circle cx='60' cy='128' r='5'/>
+<circle cx='112' cy='134' r='4'/>
+</g>
+<g stroke='#ffe7a3' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' opacity='.5'>
+<path d='M122 26l16 14 14-12 16 14'/>
+<path d='M14 84l14-6-2 18 16-5-2 18'/>
+<path d='M206 66l20 4-13 16z'/>
+</g>
+</svg>
