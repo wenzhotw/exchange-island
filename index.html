@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=overlays-content">
 <title>交換島 Exchange Island｜政大姐妹校</title>
-<meta name="claude:search" content="交換島 Exchange Island：政大姐妹校的 3D 群島地圖。每座島都是真實地理輪廓，學校站在實際所在的城市，點開可看語言門檻、GPA、名額、交換期程與備註。柔和粉彩、圓潤玩具感的派對樂園風格。">
 <meta name="description" content="政大姐妹校 3D 群島地圖：193 所學校、35 個國家與地區，點開就能看語言門檻、名額與交換期程。">
 <meta property="og:title" content="交換島 Exchange Island｜政大姐妹校">
 <meta property="og:description" content="193 所學校、35 個國家與地區，點開就能看語言門檻、名額與交換期程。">
 <meta property="og:type" content="website">
-<!-- 分享預覽圖。多數平台只認完整網址，網站位址確定後請把 content 換成 https:// 開頭的網址 -->
-<meta property="og:image" content="css/share.jpg">
+<!-- 分享預覽圖要寫完整網址，多數平台不認相對路徑。網站搬家時這三行一起改 -->
+<link rel="canonical" href="https://wenzhotw.github.io/exchange-island/">
+<meta property="og:url" content="https://wenzhotw.github.io/exchange-island/">
+<meta property="og:image" content="https://wenzhotw.github.io/exchange-island/css/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="玩具風格的海島上站著各校建築，左上寫著交換島、政大姐妹校、193 所學校、35 個國家與地區">
@@ -18,6 +19,7 @@
 <meta name="theme-color" content="#7fdcf6">
 <link rel="icon" href="css/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="css/touch.png">
+<link rel="preload" href="css/logo.svg" as="image" type="image/svg+xml">
 <link rel="preload" href="fonts/huninn.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
@@ -27,18 +29,11 @@
 <link rel="modulepreload" href="js/app/stage.js">
 </head>
 <body data-mode="world">
-<a class="skip" href="#list">跳到學校清單</a>
-<canvas id="sketch" aria-hidden="true"></canvas>
-<canvas id="scene" tabindex="0" role="img" aria-label="交換島 3D 地圖。可用方向鍵移動、加減鍵縮放；所有學校也能從「找學校」清單瀏覽。"></canvas>
-<div id="wash" aria-hidden="true"></div>
-<div id="labels"></div>
-<p id="boot" aria-hidden="true">島嶼正從海面浮上來</p>
 <header id="top">
+  <button class="skip" type="button">跳到學校清單</button>
   <div id="brand">
-    <a id="logo" href="#" aria-label="交換島，回到全景">
-      <span class="w" aria-hidden="true"><b>交</b><b>換</b><b>島</b></span><small aria-hidden="true">Exchange Island</small>
-    </a>
-    <div id="intro"><h1>政大姐妹校</h1></div>
+    <a id="logo" href="#" aria-label="交換島，回到全景"><img src="css/logo.svg" width="342" height="146" alt=""><i aria-hidden="true"></i></a>
+    <h1>政大姐妹校<span lang="en">Exchange Island</span></h1>
   </div>
   <div id="acts">
     <button id="help" type="button">怎麼看</button>
@@ -47,9 +42,19 @@
     </button>
   </div>
 </header>
+<main>
+  <canvas id="sketch" aria-hidden="true"></canvas>
+  <canvas id="scene" tabindex="0" role="img" aria-label="交換島 3D 地圖。可用方向鍵移動、加減鍵縮放；所有學校也能從「找學校」清單瀏覽。"></canvas>
+  <div id="wash" aria-hidden="true"></div>
+  <div id="labels"></div>
+  <p id="boot" aria-hidden="true">島嶼正從海面浮上來</p>
+</main>
 <aside id="panel" hidden aria-label="學校資訊"></aside>
-<nav id="isles" aria-label="各地區"><button id="swap" type="button" aria-expanded="false" aria-controls="rows"></button>
-  <div id="conts" role="group" aria-label="洲"></div><div class="row" id="rows"></div></nav>
+<nav id="isles" aria-label="各地區">
+  <div id="rows" hidden></div>
+  <div id="pick"><button id="swap" type="button" aria-expanded="false" aria-controls="rows"></button><p id="sum"></p></div>
+  <div id="conts" role="group" aria-label="洲"></div>
+</nav>
 <div id="tide" hidden role="status"><span></span><i><u></u></i></div>
 <div id="tour" hidden role="status"><span>自動巡島中，碰一下畫面就能自己逛</span><button type="button">關閉自動巡島</button></div>
 <noscript><p id="nogl">這個頁面需要 JavaScript。學校資訊請看<a href="https://oic.nccu.edu.tw/ContractSchool">國合處締約學校</a>。</p></noscript>

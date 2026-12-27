@@ -54,6 +54,30 @@ class Visitor:
             self.n += 1
             self.page.screenshot(path=str(OUT / f'{self.name}-{self.n}.png'))
 
+    def framed(self):
+        """鏡頭留給看板的空間，要和看板真正佔的一樣大，島才不會被蓋住"""
+        self.want('鏡頭沒有避開看板', """() => {
+          const b = document.querySelector('#panel').getBoundingClientRect(), { pad } = __app.view, tall = document.body.classList.contains('tall');
+          return Math.abs(tall ? innerHeight - b.top - pad.b : innerWidth - b.left - pad.r) < 8;
+        }""", wait=5000)
+
+    def swipe(self, x, y, to, hold=0):
+        """手指從 (x, y) 直直滑到高度 to"""
+        cdp = self.context.new_cdp_session(self.page)
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
+        for i in range(1, 11):
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y + (to - y) * i / 10}]})
+            self.page.wait_for_timeout(16)
+        self.page.wait_for_timeout(hold)
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        cdp.detach()
+
+    def sheet(self, size):
+        self.want(f'看板應該停在 {size}', """s => {
+          const p = document.querySelector('#panel'), { ui } = __app; // 等它動完再做下一步
+          return p.dataset.size === s && Math.abs(innerHeight - p.getBoundingClientRect().top - ui[s] * ui.zoom) < 3;
+        }""", size, wait=5000)
+
     def at(self, mode, spot=''):
         self.want(f'應該在 {mode} {spot}', '([m, h]) => document.body.dataset.mode === m && location.hash === h', [mode, spot and '#' + spot])
 
@@ -86,7 +110,10 @@ def main():
         OUT.mkdir(exist_ok=True)
     with site() as (browser, base):
         with Visitor(browser, base, '第一次來') as v:
-            v.want('3D 出現前畫面是空的', "() => { const c = document.querySelector('#sketch'); return c && c.width > 300 && document.querySelector('#intro p'); }", wait=3000)
+            v.want('3D 出現前畫面是空的', """() => {
+              const c = document.querySelector('#sketch');
+              return c && c.width > 300 && document.querySelector('#logo img').naturalWidth && document.querySelector('#sum b');
+            }""", wait=3000)
             v.ready()
             v.sign('日本')
             v.at('isle', 'japan')
@@ -100,6 +127,12 @@ def main():
             v.page.keyboard.press('Escape')
             v.at('world')
             v.want('離開學校後，迎賓佈置沒有收起', '() => __app.party.live.length === 0')
+            v.page.click('#swap')
+            v.want('選島清單沒有打開', "() => !document.querySelector('#rows').hidden && document.querySelector('#rows').contains(document.activeElement)")
+            v.page.click('#rows [data-r=korea]')
+            v.at('isle', 'korea')
+            v.want('選完島，清單沒有收起', "() => document.querySelector('#rows').hidden")
+            v.framed()
             v.built()
 
         with Visitor(browser, base, '島還沒蓋完就到處點') as v:
@@ -151,10 +184,26 @@ def main():
             v.sign('西歐')
             v.at('isle', 'weurope')
             v.want('正在看的島沒有優先蓋', "() => __app.islands.weurope?.visible && __app.campus.isles.weurope?.mesh", wait=20000)
+            v.framed()
             v.page.evaluate("() => document.querySelector('.bd').scrollBy(0, 260)")
             v.want('清單捲動時，地圖沒有跟著亮', "() => !!document.querySelector('.ls .at') && !!__app.labels.hover")
             v.page.tap('.ls button.at')
             v.want('點清單沒有進到學校', "() => document.body.dataset.mode === 'card'")
+            v.sheet('half')
+            v.want('進到學校後，清單上亮著的那一所還亮著', "() => !__app.labels.hover && !document.querySelector('.lb.hov')")
+            v.want('語言門檻、名額要捲動才看得到', "() => [...document.querySelectorAll('.key > div, .cmp tr:nth-child(2)')].every(e => e.getBoundingClientRect().bottom < innerHeight - 8)")
+            top = v.page.evaluate("() => document.querySelector('#panel').getBoundingClientRect().top")
+            v.swipe(110, top + 26, top - 200, 120)
+            v.sheet('full')
+            v.swipe(110, 90, 90 + top - 58, 120)
+            v.sheet('half')
+            v.swipe(110, top + 26, top + 260, 120)
+            v.sheet('peek')
+            v.framed()
+            v.page.tap('.step button:last-child')
+            v.want('下一站沒有換，或看板自己彈回一半', "() => document.body.dataset.mode === 'card' && document.querySelector('#panel').dataset.size === 'peek'")
+            v.page.tap('.grip')
+            v.sheet('half')
             v.page.set_viewport_size({'width': 844, 'height': 390})
             v.want('轉成橫的之後看板跑出畫面', """() => {
               const b = document.querySelector('#panel').getBoundingClientRect();
@@ -170,6 +219,23 @@ def main():
                 v.fail('改變視窗大小後，3D 畫面空了一下')
             v.page.set_viewport_size(PHONE)
             v.want('轉回直的之後版面沒有恢復', "() => document.body.classList.contains('tall')")
+            v.page.tap('.ic.x')
+            v.at('world')
+            v.want('退回全景後，亮著的洲和畫面不一樣', "() => document.querySelector('#conts [aria-pressed=true]').dataset.c === __app.state.cont && __app.state.cont === 'europe'")
+            v.page.tap('#open')
+            v.at('list', 'list')
+            v.want('手機開搜尋時自己叫出鍵盤', "() => document.activeElement.id !== 'q'", wait=2000)
+            v.page.tap('.fb')
+            v.page.tap('#ft [data-a=lv][data-v=g]')
+            v.page.tap('.done')
+            v.want('收起篩選後看不到選了什麼', "() => document.querySelector('#ft').hidden && document.querySelectorAll('.picked .chip').length === 1")
+            v.page.tap('.picked .chip')
+            v.want('點條件沒有拿掉', "() => document.querySelector('.picked').hidden && document.querySelector('.cnt').textContent.includes('193')")
+
+        with Visitor(browser, base, '小手機橫著拿', {'width': 667, 'height': 331}, touch=True, at='weurope-2') as v:
+            v.ready()
+            v.want('橫著拿的小手機被當成直的', "() => document.body.classList.contains('short')")
+            v.framed()
 
         with Visitor(browser, base, '展場', query='&kiosk=2') as v:
             v.ready()

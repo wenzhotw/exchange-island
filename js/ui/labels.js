@@ -61,6 +61,12 @@ export class Labels {
       t.w = 0;
     }
   }
+  /** 滑鼠指到的島，名牌亮起來 */
+  glow(region) {
+    if (region === this.lit) return;
+    this.lit = region;
+    for (const t of this.isles) t.e.classList.toggle('hov', t.r.k === region);
+  }
   /** 螢幕座標上有沒有牌子：點招牌等於點那棟樓 */
   at(x, y) {
     const on = (t, m) => t.box && x > t.box[0] - m && x < t.box[2] + m && y > t.box[1] - m && y < t.box[3] + m;
@@ -84,7 +90,7 @@ export class Labels {
     if (box) t.e.style.transform = `translate3d(${(box[0] / zoom).toFixed(1)}px,${(box[1] / zoom).toFixed(1)}px,0)`;
   }
 
-  showIsles({ project, zoom, isles }, far, [L, T, R, B]) {
+  showIsles({ project, zoom, isles, huds }, far, [L, T, R, B]) {
     const shown = [];
     for (const t of this.isles) {
       if (far && !t.w) [t.w, t.h] = [t.e.offsetWidth * zoom, t.e.offsetHeight * zoom];
@@ -98,6 +104,7 @@ export class Labels {
       shown.push(t);
     }
     for (let i = 0; i < 6; i++) for (const a of shown) for (const b of shown) if (a !== b && hit(a.box, b.box)) push(a.box, b.box);
+    for (const t of shown) for (const h of huds) if (hit(t.box, h)) aside(t.box, h);
     for (const t of shown) this.put(t, t.box, zoom);
   }
 
@@ -117,7 +124,8 @@ export class Labels {
     const rank = t => (t.id === state.school ? 1e6 : 0) + (t.id === hover ? 1e5 : 0) - (t.dim ? 1e4 : 0) + (t.hero ? 300 : 0) + t.z;
     show.sort((a, b) => rank(b) - rank(a));
     const taken = [], houses = far ? [] : this.tags.filter(t => t.s.r === state.region && !hidden.has(t.id)).map(t => [t, this.house(t, o)]).filter(([, box]) => box);
-    if (card) taken.push(this.guideBox(o), ...o.decks.map(d => this.deckBox(d, o)).filter(Boolean), ...o.huds);
+    taken.push(...o.huds);
+    if (card) taken.push(this.guideBox(o), ...o.decks.map(d => this.deckBox(d, o)).filter(Boolean));
     for (const t of show) this.put(t, this.fitTag(t, o, area, taken, houses), o.zoom);
   }
   inFrame(t, { project }, [L, T, R, B]) {
@@ -137,7 +145,7 @@ export class Labels {
    * 找一個不壓到其他牌子的位置：圓盤前緣 → 屋頂上方 → 左右兩側。看學校時完全不能壓到別棟，看整座島時最多壓三成。
    * 都不行就先不顯示，拉近後有空位會再出現；主角和被指到的一定顯示。
    */
-  fitTag(t, { view, state, hover, project, zoom }, [L, T, R, B], taken, houses) {
+  fitTag(t, { view, state, hover, project, zoom, huds }, [L, T, R, B], taken, houses) {
     const on = t.id === state.school, hov = t.id === hover, must = on || hov, room = R - L;
     const w = Math.min(room, t.w * (on ? 1.42 : 1) * zoom), h = (on ? 40 : 27) * zoom;
     t.e.style.fontSize = on ? `${Math.min(19, (w / zoom - 32) / t.s.zh.length)}px` : ''; // 校名太長時縮小字，不切字
@@ -154,7 +162,8 @@ export class Labels {
       spots.push([own[2] + gap, mid, 'side'], [own[0] - gap, mid, 'side']);
     }
     for (const [mid, low, where] of spots) {
-      const bx = fit(mid), by = must ? Math.max(T, Math.min(low, B - h - 4)) : low;
+      const by = must ? Math.max(T, Math.min(low, B - h - 4)) : low, side = on && huds.find(q => q[0] < innerWidth / 2 && hit([fit(mid), by, fit(mid) + w, by + h], q));
+      const bx = side ? Math.min(R - w, side[2] + 8) : fit(mid); // 主角的名牌讓開左下角的按鈕
       const box = [bx, by, bx + w, by + h], out = by < T || by + h > B || Math.abs(bx - (mid - w / 2)) > w * 0.3;
       const most = where === 'side' ? 0 : limit; // 放在旁邊時完全不能碰到隔壁那棟，才不會認錯
       if (!must && (out || taken.some(b => hit(b, box)) || houses.some(([o, b]) => o !== t && covers(box, b) > most))) continue;
@@ -194,4 +203,10 @@ function push(a, b) {
     a[i] += d * s;
     b[i] -= d * s;
   }
+}
+/** 島名壓到標誌或按鈕時，往畫面中間讓開 */
+function aside(a, hud) {
+  const d = hud[1] < innerHeight / 2 ? hud[3] + 4 - a[1] : hud[1] - 4 - a[3];
+  a[1] += d;
+  a[3] += d;
 }

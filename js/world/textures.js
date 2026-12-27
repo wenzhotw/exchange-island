@@ -171,7 +171,7 @@ export function grassTexture() {
 
 /**
  * 海岸距離場：每一點離最近的陸地多遠（0–RANGE 單位）。海的深淺、白浪、島影都從這裡算，不必每座島多畫兩層。
- * 貼圖的 r＝距離，g＝最近那座島的編號，b＝島投在水面的影子。
+ * 貼圖的 r＝距離，g＝島投在水面的影子。
  */
 function shoreTexture(keys) {
   const RANGE = 32,
@@ -243,7 +243,7 @@ function shoreTexture(keys) {
   };
   for (let i = 0; i < W; i++) line(Hh, i, W);
   for (let j = 0; j < Hh; j++) line(W, j * W, 1);
-  const out = new Uint8Array(W * Hh * 4),
+  const out = new Uint8Array(W * Hh * 2),
     sx = Math.round(1.7 * k),
     sz = Math.round(-1.5 * k); // 影子往右上偏多少格（太陽在左下前方）
   for (let j = 0; j < Hh; j++)
@@ -251,15 +251,44 @@ function shoreTexture(keys) {
       const o = j * W + i,
         from = Math.min(Hh - 1, Math.max(0, j - sz)) * W + Math.min(W - 1, Math.max(0, i - sx)),
         t = Math.max(0, 1 - Math.sqrt(d[from]) / k / 1.5);
-      out[o * 4] = Math.min(255, (Math.sqrt(d[o]) / k / RANGE) * 255);
-      out[o * 4 + 1] = who[o] * 20 + 10;
-      out[o * 4 + 2] = t * t * (3 - 2 * t) * 255;
+      out[o * 2] = Math.min(255, (Math.sqrt(d[o]) / k / RANGE) * 255);
+      out[o * 2 + 1] = t * t * (3 - 2 * t) * 255;
     }
-  const t = new THREE.DataTexture(out, W, Hh, THREE.RGBAFormat);
+  const t = new THREE.DataTexture(out, W, Hh, THREE.RGFormat);
   t.unpackAlignment = 1;
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
-  return { texture: t, rect: new THREE.Vector4(box[0], box[1], 1 / (box[2] - box[0]), 1 / (box[3] - box[1])), range: RANGE };
+  // 八分之一大小的「這裡歸哪座島」，給 revealShores 用
+  const w8 = Math.ceil(W / 8),
+    h8 = Math.ceil(Hh / 8),
+    cells = Uint8Array.from({ length: w8 * h8 }, (_, i) => who[Math.floor(((Math.floor(i / w8) + 0.5) / h8) * Hh) * W + Math.floor((((i % w8) + 0.5) / w8) * W)]),
+    soft = new THREE.DataTexture(new Uint8Array(w8 * h8), w8, h8, THREE.RedFormat);
+  soft.unpackAlignment = 1;
+  soft.magFilter = soft.minFilter = THREE.LinearFilter;
+  soft.needsUpdate = true;
+  return { texture: t, soft, cells, rect: new THREE.Vector4(box[0], box[1], 1 / (box[2] - box[0]), 1 / (box[3] - box[1])), range: RANGE };
+}
+/**
+ * 島一座一座蓋好時，淺灘和白浪跟著浮現。lit＝每座島 0 到 1。
+ * 旁邊的島還沒蓋好的地方要柔柔地淡掉，不然海上會沿著兩島的中線出現一道硬邊。
+ */
+export function revealShores({ cells, soft }, lit) {
+  const { data, width: w, height: h } = soft.image,
+    a = Float32Array.from(cells, i => lit[i]),
+    b = new Float32Array(a.length),
+    R = 2; // 往四周各模糊幾格，一格約 4.4 單位
+  const pass = (from, to, n, m, step, jump) => {
+    for (let j = 0; j < m; j++)
+      for (let i = 0; i < n; i++) {
+        let s = 0;
+        for (let e = -R; e <= R; e++) s += from[j * jump + Math.max(0, Math.min(n - 1, i + e)) * step];
+        to[j * jump + i * step] = s / (2 * R + 1);
+      }
+  };
+  pass(a, b, w, h, 1, w);
+  pass(b, a, h, w, w, 1);
+  for (let i = 0; i < a.length; i++) data[i] = a[i] * 255;
+  soft.needsUpdate = true;
 }
 
 const shores = {};
@@ -271,7 +300,7 @@ export function shoreAt(x, z) {
     { data, width, height } = texture.image,
     i = Math.floor((x - rect.x) * rect.z * width),
     j = Math.floor((z - rect.y) * rect.w * height);
-  return i < 0 || j < 0 || i >= width || j >= height ? range : (data[(j * width + i) * 4] / 255) * range;
+  return i < 0 || j < 0 || i >= width || j >= height ? range : (data[(j * width + i) * 2] / 255) * range;
 }
 
 /** 棉花雲：用軟體算圖把一堆球疊成雲，亮面白、背光面薰衣草色，邊緣模糊。一張圖四朵（2×2） */

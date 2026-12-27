@@ -170,9 +170,10 @@ export function makeStage({ canvas, regions, schools, byId, state, go, setCont, 
     eye.bare = [...campus.hidden].map(h => shots.spot[h]);
     masked = new Set(id ? ui.neighbours().filter(o => shots.screened(shots.spot[o], shots.spot[id], g, plants) > 0.4) : []);
     pointed = null;
+    setHover(null); // 清單上最後指到的那一所不要跟著進到下一個畫面
     spot.hide();
     for (const m of marks) for (const o of m.objs) o.visible = !(id && blocks(m, id, g));
-    huds = id ? ui.huds() : [];
+    huds = ui.huds();
     const room = id && { hidden: campus.hidden, guide: perch, tag: labels.size(id), marks: marks.filter(m => m.objs[0]?.visible), named: labels.widths(ui.neighbours()), plants, huds };
     deck = id ? party.arrange(state.region, { ...shots.room(id, g, room), small: tall() || slimmed }) : [];
     eye.block = id ? shots.clear(id, g, perch, deck) : null;
@@ -189,8 +190,16 @@ export function makeStage({ canvas, regions, schools, byId, state, go, setCont, 
     else view.on.arrive = null;
     dirty = true;
   }
+  /** 直式的看板拉高或收低之後，把鏡頭重新擺到露出來的地方。使用者自己移動過地圖就不打擾 */
+  function refit() {
+    if (view.touched && !state.school) return;
+    view.pad = ui.pad();
+    if (!view.goal) view.on.arrive = null;
+    view.fly(state.school ? shots.school(state.school) : state.region ? shots.isle(state.region) : shots.world(state.cont), 480, still);
+    dirty = true;
+  }
   /** 清單上指到的學校：地圖上那一棟亮起來、名牌一定出現。id 給 null 就收起 */
-  let deck = [], huds = []; // 這所學校的迎賓佈置；看學校時按鈕和標誌佔的範圍
+  let deck = [], huds = []; // 這所學校的迎賓佈置；按鈕和標誌佔的範圍
   /** 地面的接觸陰影：收起來的鄰居擦掉，佈置出現時才印上 */
   const stain = shown => shadeScene(shown ? deck.map(p => ({ x: p.x, z: p.z, r: p.set.r })) : [], eye.bare);
   let partying = false, built = false; // built＝第一座島好了
@@ -294,10 +303,12 @@ export function makeStage({ canvas, regions, schools, byId, state, go, setCont, 
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || e.buttons) return;
     const p = pick(e);
+    const isle = !p.id && p.region && p.region !== state.region ? p.region : null;
     setHover(p.id || p.mark || pointed);
-    canvas.style.cursor = p.id || (p.region && p.region !== state.region) ? 'pointer' : 'grab';
+    labels.glow(isle);
+    canvas.style.cursor = p.id || isle ? 'pointer' : 'grab';
   });
-  canvas.addEventListener('pointerleave', () => setHover(pointed));
+  canvas.addEventListener('pointerleave', () => (setHover(pointed), labels.glow(null)));
   // 直式畫面在全景時，左右滑換洲
   view.on.release = (dx, dy, ms) => {
     if (!tall() || state.region || Math.abs(dx) < 46 || Math.abs(dx) < Math.abs(dy) * 1.2 || view.d < view.home * 0.8) return;
@@ -509,7 +520,7 @@ export function makeStage({ canvas, regions, schools, byId, state, go, setCont, 
     window.__app = { stats, go, view, state, scene, renderer, cam, pool, campus, props, pace, ui, shots, shade, labels, marks, islands, edge, guide, hop, party,
       coast: k => shore(regions[k], H).length };
   }
-  return { go: focus, home, point };
+  return { go: focus, home, point, refit };
 }
 
 /** 單一模型出錯時記下來、跳過去，不要讓整個 3D 舞台跟著停掉 */

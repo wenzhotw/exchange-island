@@ -13,7 +13,7 @@ import { clumps, hedge, tickHedges } from './hedge.js';
 import { harbors } from './harbor.js';
 import { stairs, trails } from './path.js';
 import { DISC, shadeAt } from './shade.js';
-import { shoreAt, shoreMap } from './textures.js';
+import { shoreAt, shoreMap, revealShores } from './textures.js';
 import { Kit } from '../models/kit.js';
 
 export { H, T1, T2, levelY };
@@ -348,6 +348,27 @@ export function* islandSteps(R) {
 const built = new Map(), // 島代號 → group
   edges = []; // 每座島的收邊：遠景版一塊、近景版數塊
 let ahead = false;
+/** 每座島的淺灘浮現到幾成；換圖或有變化時才重算 */
+const lit = REGIONS.map(() => 0);
+let litAt = 0,
+  litMap = null;
+function reveal(map) {
+  const now = performance.now(),
+    // 和島浮上來差不多快。第一幀就在的島（政大母島）和減少動態時，一開始就是亮的
+    step = litMap && !document.body.classList.contains('still') ? Math.min(0.12, (now - litAt) / 900) : 1;
+  let moved = map !== litMap;
+  litAt = now;
+  REGIONS.forEach(({ k }, i) => {
+    const to = built.get(k)?.parent ? 1 : 0;
+    if (lit[i] === to) return;
+    lit[i] = to ? Math.min(1, lit[i] + step) : 0;
+    moved = true;
+  });
+  if (moved) revealShores(map, lit);
+  litMap = map;
+  SHORES.uShore.value = map.texture;
+  SHORES.uShown.value = map.soft;
+}
 /** 每幀：灌木換面數、通知海面哪些島要畫淺灘和白浪。light.js 的 tick 會呼叫 */
 export function tickIslands(view) {
   tickHedges(view.cam.position, view.d);
@@ -359,11 +380,10 @@ export function tickIslands(view) {
     if (far) far.visible = !close;
     for (const m of near) m.visible = close;
   }
-  REGIONS.forEach(({ k }, i) => (SHORES.uShown.value[i] = built.get(k)?.parent ? 1 : 0));
-  if (view.el.clientHeight <= view.el.clientWidth) return void (SHORES.uShore.value = shoreMap().texture);
+  if (view.el.clientHeight <= view.el.clientWidth) return reveal(shoreMap());
   // 直式：畫面上只有一洲的島時，換成那一洲的距離圖
   const seen = Object.keys(CONTINENT).filter(c => CONTINENT[c].some(k => built.get(k)?.visible));
-  SHORES.uShore.value = shoreMap(seen.length === 1 ? seen[0] : 'all').texture;
+  reveal(shoreMap(seen.length === 1 ? seen[0] : 'all'));
   if (!ahead) Object.keys(CONTINENT).forEach((c, i) => setTimeout(() => shoreMap(c), 4000 + i * 900)); // 其他洲先算好，滑過去才不會頓
   ahead = true;
 }

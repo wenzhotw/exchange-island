@@ -5,8 +5,7 @@ import { GROUP } from '../world/palette.js';
 import { ISLE, hand } from './theme.js';
 import { offmap } from './list.js';
 
-export const welcomeHead = () => `<h2 tabindex="-1">${hand('歡迎來到交換島')}</h2>
-  <p class="en"><span lang="en">NCCU Partner Schools</span></p>`;
+export const welcomeHead = () => `<div class="ti"><h2 tabindex="-1">${hand('歡迎來到交換島')}</h2><p class="en" lang="en">NCCU Partner Schools</p></div>`;
 
 export function welcomeBody(regions, schools) {
   const places = new Set(schools.map(s => s.c)).size, quota = schools.reduce((n, s) => n + s.p.reduce((a, p) => a + p.n, 0), 0);
