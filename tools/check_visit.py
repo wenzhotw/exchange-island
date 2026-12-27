@@ -257,6 +257,13 @@ def main():
             v.at('card', 'korea-6')
             v.page.keyboard.press('Escape')
             v.want('文字版退不回清單', "() => document.querySelectorAll('.ls button').length > 1")
+            for w, h in ((390, 664), (844, 390), (1040, 700), (1080, 1920), (1440, 810)):
+                v.page.set_viewport_size({'width': w, 'height': h})
+                v.want(f'文字版 {w}x{h}：看板跑出畫面，或蓋到標誌、說明', """() => {
+                  const [p, ...rest] = ['#panel', '#brand', '#nogl'].map(q => document.querySelector(q).getBoundingClientRect());
+                  const apart = b => b.right <= p.left + 1 || b.left >= p.right - 1 || b.bottom <= p.top + 1 || b.top >= p.bottom - 1;
+                  return p.left > -1 && p.top > -1 && p.right < innerWidth + 1 && p.bottom < innerHeight + 1 && rest.every(apart);
+                }""", wait=4000)
     print(f'{len(bad)} 個問題')
     sys.exit(bool(bad))
 
