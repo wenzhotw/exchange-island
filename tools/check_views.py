@@ -93,7 +93,7 @@ async () => {
       for (let y = Math.max(0, Math.ceil(b)); y < Math.min(H, t); y++) for (let x = Math.max(0, Math.ceil(l)); x < Math.min(W, r); x++) k += m[y * W + x][0] < Math.min(3.9, d);
       return k / Math.max(1, (r - l) * (t - b));
     };
-    const huds = ['#brand', '#acts', '#swap'].map(q => document.querySelector(q).getBoundingClientRect()).filter(b => b.width).map(b => cell([b.left, b.top, b.right, b.bottom]));
+    const huds = ['#brand', '#acts', '#pick'].map(q => document.querySelector(q).getBoundingClientRect()).filter(b => b.width).map(b => cell([b.left, b.top, b.right, b.bottom]));
     const doors = campus.items.filter(o => o.id !== id && !campus.hidden.has(o.id) && Math.hypot(o.x - it.x, o.z - it.z) < 40).map(o => {
       const [x, y] = P(o.x + n * 2, o.y, o.z + c * 2), [, t] = P(o.x + n * 2, o.y + 1, o.z + c * 2), u = y - t;
       return [cell([x - u, y - 2.2 * u, x + u, y]), far(o.x, o.y, o.z)];

@@ -15,7 +15,7 @@ let stage = null, textOnly = false;
 const lite = query.has('lite') ? query.get('lite') !== '0' : null;
 if (SHOT || still) document.body.classList.add('still');
 
-const ui = new UI({ regions, schools: SCHOOLS, go, onCont: setCont, onPoint: id => stage?.point(id), kiosk: query.has('kiosk') });
+const ui = new UI({ regions, schools: SCHOOLS, go, onCont: setCont, onPoint: id => stage?.point(id), onSheet: () => stage?.refit(), kiosk: query.has('kiosk') });
 const sketch = new Sketch(document.getElementById('sketch'), regions);
 /** 第一次進站、直接看全景：從母島拉遠 */
 const opening = !SHOT && !still && !location.hash && !visited();
@@ -28,7 +28,7 @@ function go(region, id = null, instant = still, { list = false, push = true } = 
   if (textOnly && !region && !id) list = true; // 文字版沒有地圖可看，停在清單
   const prev = { ...state };
   Object.assign(state, { region, school: id, list: list && !id });
-  if (region) state.cont = ui.contOf(region) || state.cont;
+  if (region) ui.cont((state.cont = ui.contOf(region) || state.cont)); // 退回全景時，下面的洲要跟著
   if (push) address(prev, push === 'replace');
   ui.show(state);
   if (stage) stage.go(prev, instant);

@@ -217,8 +217,8 @@ export const trail = soften(vc({ transparent: true, depthWrite: false, polygonOf
 
 /** 精簡模式（手機，或 stage.js 判斷裝置太慢時）：海面少畫水底光網和第二圈碎浪。由 light.js 每幀更新 */
 export const uLite = { value: small ? 1 : 0 };
-/** 海岸距離圖，以及每座島蓋好了沒（1／0）。還沒蓋好的島，海面不畫它的淺灘和白浪。由 island.js 每幀更新 */
-export const SHORES = { uShore: { value: shoreMap().texture }, uShown: { value: REGIONS.map(() => 0) } };
+/** 海岸距離圖，以及哪些地方的淺灘已經浮現（島還沒蓋好就不畫）。由 island.js 每幀更新 */
+export const SHORES = { uShore: { value: shoreMap().texture }, uShown: { value: shoreMap().soft } };
 
 /** 讓 three 內建材質只畫在陸地上，超出島緣的部分淡掉（選取光圈用，不然會飄在懸崖外） */
 export function onLand(mat) {
@@ -240,7 +240,7 @@ export function onLand(mat) {
 
 /**
  * 海面。由岸往外：白浪 → 發亮的淺灘 → 青綠 → 天藍 → 外海藍；近看淺灘透底，全景的層次拉寬，島像浮在發光的淺水上。
- * 這是手機最重的一塊：每個像素只取樣 4 次（精簡模式 3 次），外加一次不內插的讀取（島的編號）。
+ * 這是手機最重的一塊：每個像素只取樣 4 次（精簡模式 3 次），外加一次很小的圖（淺灘浮現了沒）。
  * 新增效果請重複利用 n、m 的四個頻道。
  */
 export function sea() {
@@ -264,7 +264,7 @@ export function sea() {
     },
     vertexShader: 'varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}',
     fragmentShader: `varying vec3 vW;uniform float uTime,uFar;uniform vec3 glow,s,a,b,h,sand,uEye;uniform sampler2D uNoise,uShore;uniform vec4 uRect;
-  uniform float uShown[${REGIONS.length}],uLite;
+  uniform sampler2D uShown;uniform float uLite;
   float ripple(vec2 l,float w){ // 一排半圓小浪，w＝半寬
     float u=mod(l.x+w,4.)-2.; return (1.-smoothstep(.2,.62,abs(length(vec2(u,l.y*1.3))-2.)))*step(l.y,-.35)*step(abs(l.x),w);
   }
@@ -272,8 +272,7 @@ export function sea() {
     vec2 p=vW.xz; float t=uTime, dist=distance(vW,uEye), view=(uFar-200.)/3., far=dist/max(view,1.);
     vec2 q=(p-uRect.xy)*uRect.zw, o=max(abs(q-.5)-.5,0.);
     vec4 shore=texture2D(uShore,clamp(q,0.,1.)), n=texture2D(uNoise,p*.0045+vec2(t*.0006,0.)), m=texture2D(uNoise,p*.021+vec2(-t*.0012,t*.0008));
-    int isle=int(texelFetch(uShore,ivec2(clamp(q,0.,.9999)*vec2(textureSize(uShore,0))),0).g*12.75);
-    float shown=uShown[clamp(isle,0,${REGIONS.length - 1})], d=mix(${num(shore.range)},shore.r*${num(shore.range)}+(o.x/uRect.z+o.y/uRect.w),shown);   // 離岸多遠
+    float shown=texture2D(uShown,clamp(q,0.,1.)).r, d=mix(${num(shore.range)},shore.r*${num(shore.range)}+(o.x/uRect.z+o.y/uRect.w),shown);   // 離岸多遠
     float wob=(m.g-.5)*2.4+(m.b-.5)*.9, w=d+wob*smoothstep(-.6,3.,d);
     float wide=smoothstep(180.,420.,view), close=1.-smoothstep(50.,150.,view);
 
@@ -284,7 +283,7 @@ export function sea() {
     vec3 bed=mix(sand,s,.45+.3*m.r); 
     if(uLite<.5){ float g=texture2D(uNoise,p*.11+vec2(t*.004,t*.003)).g; bed+=vec3(.12,.15,.13)*(1.-smoothstep(0.,.13,abs(g-m.b)))*(1.-smoothstep(4.,8.,w)); }   // 水底光網
     c=mix(c,bed,(1.-smoothstep(.2,5.5,w))*.55*close);                                                     // 近看透到水底
-    c*=mix(vec3(1.),vec3(.70,.84,.92),shore.b*shown*.8);                                                  // 島在水面的影子
+    c*=mix(vec3(1.),vec3(.70,.84,.92),shore.g*shown*.8);                                                  // 島在水面的影子
 
     float swell=.5+.5*sin(t*.7+m.r*9.), grain=m.g*.45+m.b*.55;
     float foam=1.-smoothstep(0.,.26,w-mix(.16,.45,smoothstep(40.,160.,view))-swell*.26-(grain-.5)*1.3);     // 貼岸白浪

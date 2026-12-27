@@ -13,13 +13,16 @@ from localsite import ROOT, site
 
 STYLE = """
 #panel, #isles, #labels, #acts, #tide { display: none !important; }
-#intro { clip-path: none !important; width: auto !important; height: auto !important; overflow: visible !important; }
-#top { padding: 40px 0 0 48px !important; }
-#logo b { width: 104px !important; height: 104px !important; border-width: 12px !important; font-size: 58px !important; }
-#logo small { font-size: 24px !important; padding: 7px 18px 8px !important; border-radius: 17px !important; }
-#intro h1 { font-size: 66px !important; -webkit-text-stroke-width: 2.6px !important; }
-#intro p { font-size: 29px !important; margin-top: 12px !important; }
-#intro p b { font-size: 42px !important; }
+#top { padding: 46px 0 0 52px !important; }
+#brand { justify-items: start !important; }
+#logo { width: 400px !important; }
+#brand h1 {
+  position: static !important; clip-path: none !important; margin: 10px 0 0 8px !important; padding: 6px 26px 10px !important;
+  border-radius: 28px !important; font-size: 37px !important; -webkit-text-stroke-width: 1.2px !important;
+}
+#brand h1 span { display: none !important; }
+#facts { margin: 22px 0 0 14px; font-size: 29px; line-height: 1.5; }
+#facts b { font: 600 44px/1 var(--num); }
 """
 
 
@@ -30,6 +33,7 @@ def main():
         page.goto(f'{base}?shot&still#{who}')
         page.wait_for_function('window.__ready === true', timeout=240000)
         page.add_style_tag(content=STYLE)
+        page.evaluate("() => document.querySelector('#brand').insertAdjacentHTML('beforeend', `<div id=facts>${document.querySelector('#sum').innerHTML.replace(/<i><.i>/, '<br>')}</div>`)")
         # 主角放右半邊，左邊留給標題
         page.evaluate("""async ([r, s]) => {
           const { airy } = await import('/js/world/materials.js'); // 氣球和花瓣會飄到標題後面，先收起來
@@ -42,9 +46,8 @@ def main():
         shot = Image.open(io.BytesIO(page.screenshot())).convert('RGB').resize((1200, 630), Image.LANCZOS)
         shot.save(ROOT / 'css' / 'share.jpg', quality=84, optimize=True, progressive=True)
         page = browser.new_page(viewport={'width': 180, 'height': 180})
-        folder = base.rsplit('/', 1)[0]
-        page.goto(f'{folder}/README.md')
-        page.set_content(f'<body style="margin:0;background:#bfeefb"><img src="{folder}/css/icon.svg" style="width:156px;margin:12px">')
+        icon = (ROOT / 'css' / 'icon.svg').read_text('utf-8').replace('rx="30"', 'rx="0"')  # 手機會自己切圓角，圖要滿版
+        page.set_content(f'<style>body {{ margin: 0 }} svg {{ display: block; width: 180px }}</style>{icon}')
         page.wait_for_timeout(200)
         page.screenshot(path=str(ROOT / 'css' / 'touch.png'))
     for f in ('share.jpg', 'touch.png'):

@@ -8,6 +8,7 @@
 CSV 在這裡重新解析一次，不用網站自己的 text.js，兩邊才算互相檢查。
 比對：校名、英文名、國家、組別、出國時資格、語言（種類、分數、擇一或分開列）、新制托福、GPA、名額、期程、出發學期、獎學金、備註、費用，
 以及「有附加條件就要在重點區提示」「費用和多數學校不同就要直接顯示」。
+最後換成最窄的手機再走一遍：比較表不必左右滑，校名、地點、資格換行後不留一個字在最後。
 """
 import collections
 import csv
@@ -37,6 +38,31 @@ CARD = r"""
     parts: all('.pg').map(e => ({ at: +e.id.slice(3), facts: facts(e), start: t(e.querySelector('.tm')) })),
     start: t(p.querySelector('.go .tm')), dur: t(p.querySelector('.go .dur')), boxes: all('.lim').map(t), fee: all('.fee p').map(e => e.textContent), hidden: seen(p.querySelector('.key, .cmp')),
   };
+}
+"""
+
+FIT = r"""
+() => {
+  const p = document.querySelector('#panel'), out = [], wide = p.querySelector('.cmp');
+  if (wide && wide.scrollWidth > wide.clientWidth + 1) out.push(`比較表多了 ${wide.scrollWidth - wide.clientWidth}px，要左右滑`);
+  const lines = e => {
+    const r = document.createRange(), walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), got = [];
+    for (let n, y = -99; (n = walk.nextNode()); )
+      for (let i = 0; i < n.length; i++) {
+        r.setStart(n, i);
+        r.setEnd(n, i + 1);
+        const b = r.getBoundingClientRect();
+        if (!b.width) continue;
+        if (Math.abs(b.top - y) > 8) (y = b.top), got.push('');
+        got[got.length - 1] += n.data[i];
+      }
+    return got;
+  };
+  for (const e of p.querySelectorAll('h2 mark, .where b, .cmp thead span, .cmp .qn')) {
+    const l = lines(e);
+    if (l.length > 1 && l.some(t => t.trim().length < 2)) out.push(`有一個字落單：${l.join(' ／ ')}`);
+  }
+  return out;
 }
 """
 
@@ -161,7 +187,7 @@ def main():
     plans = rows()
     usual = collections.Counter(r[12] for p in plans.values() for r in p).most_common(1)[0][0]
     want = sys.argv[1:]
-    wrong = seen = 0
+    wrong = 0
     with site() as (browser, base):
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(f'{base}?text')
@@ -171,18 +197,22 @@ def main():
         for z in set(plans) ^ names:
             wrong += 1
             print('只有一邊有：', z)
-        for i, z in ids:
-            name = z.replace('巿', '市')
-            if name not in plans or want and not any(w in z for w in want):
-                continue
-            page.evaluate('i => { location.hash = i; }', i)
-            page.wait_for_function("z => document.querySelector('#panel h2 .sr')?.textContent === z", arg=z)
-            seen += 1
-            bad = check(name, plans[name], page.evaluate(CARD), usual)
-            wrong += bool(bad)
-            for b in bad:
-                print(f'{i} {z} {b}')
-    print(f'看了 {seen} 所，{wrong} 所有出入')
+        ids = [(i, z) for i, z in ids if z.replace('巿', '市') in plans and (not want or any(w in z for w in want))]
+
+        def each(look, label=''):
+            nonlocal wrong
+            for i, z in ids:
+                page.evaluate('i => { location.hash = i; }', i)
+                page.wait_for_function("z => document.querySelector('#panel h2 .sr')?.textContent === z", arg=z)
+                bad = look(z)
+                wrong += bool(bad)
+                for b in bad:
+                    print(f'{i} {z} {label}{b}')
+
+        each(lambda z: check(z.replace('巿', '市'), plans[z.replace('巿', '市')], page.evaluate(CARD), usual))
+        page.set_viewport_size({'width': 320, 'height': 568})
+        each(lambda z: page.evaluate(FIT), '最窄的手機：')
+    print(f'看了 {len(ids)} 所，{wrong} 所有出入')
     sys.exit(wrong > 0)
 
 

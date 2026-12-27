@@ -128,7 +128,8 @@ export class View {
   }
   zoom(f, at) {
     this.stop();
-    const before = at && this.ground(...at), d = clamp(this.d * f, this.min, this.max);
+    // 視窗窄的時候，全景會比平常的上限更遠；從那裡開始縮放不可以一下跳近
+    const before = at && this.ground(...at), d = clamp(this.d * f, this.min, Math.max(this.max, this.home || 0, this.d));
     this.pitch += (tilt(d) - this.pitch) * Math.min(1, Math.abs(Math.log(d / this.d)) * 2.5 + 0.02);
     this.d = d;
     if (before) {
@@ -145,7 +146,7 @@ export class View {
   }
   /** 目前的畫面大小、介面範圍與視角 */
   lens() {
-    return { box: [this.el.clientWidth, this.el.clientHeight], pad: this.pad, fov: this.fov, min: this.min, max: this.max * 1.6 };
+    return { box: [this.el.clientWidth, this.el.clientHeight], pad: this.pad, fov: this.fov, min: this.min, max: this.max * 2.8 };
   }
 
   /** 飛到 frame() 算出來的位置 */

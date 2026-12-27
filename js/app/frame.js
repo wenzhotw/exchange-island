@@ -20,12 +20,12 @@ function relative({ x, y, z, d, yaw, p }, [ax, ay, az]) {
 
 /**
  * 找出能把所有點（[x,y,z]）放進可視區的鏡頭位置。
- * box＝[畫面寬, 畫面高]；pad＝介面蓋住的範圍；fill＝佔可視區的比例，超過 1 會裁到邊緣；pitch 省略時依距離決定。
+ * box＝[畫面寬, 畫面高]；pad＝介面蓋住的範圍；fill＝佔可視區的比例，超過 1 會裁到邊緣（tallFill 只管上下）；pitch 省略時依距離決定。
  * lift＝上下置中時移動高度而不是前後，低角度才算得準。
  */
-export function fit(pts, { box: [W, Hh], pad, fov, yaw = 0, pitch = null, fill = 1, min = 13, max = 1200, lift = false }) {
+export function fit(pts, { box: [W, Hh], pad, fov, yaw = 0, pitch = null, fill = 1, tallFill = fill, min = 13, max = 1200, lift = false }) {
   const k = Math.tan((fov * Math.PI) / 360), cy = Math.cos(yaw), sy = Math.sin(yaw);
-  const hx = (Math.max(70, W - pad.l - pad.r) / Hh) * k * fill, hy = (Math.max(70, Hh - pad.t - pad.b) / Hh) * k * fill;
+  const hx = (Math.max(70, W - pad.l - pad.r) / Hh) * k * fill, hy = (Math.max(70, Hh - pad.t - pad.b) / Hh) * k * tallFill;
   const g = { x: 0, y: 0, z: 0, d: 160, yaw, p: 1, fov, pad };
   for (const a of pts) {
     g.x += a[0] / pts.length;
@@ -72,7 +72,7 @@ export function sign(R) {
 export function world(regions, cont, tall, o) {
   const keys = tall ? CONTINENT[cont] : Object.keys(regions), room = tall ? 4 : 9;
   const pts = keys.flatMap(k => [...shore(regions[k]), sign(regions[k]).map((v, i) => (i === 2 ? v + room : v))]);
-  return fit(pts, tall ? { ...o, fill: 1.06, pitch: 1.22 } : { ...o, fill: 0.97 });
+  return fit(pts, tall ? { ...o, fill: 1.06, tallFill: 0.99, pitch: 1.22 } : { ...o, fill: 0.97 });
 }
 export const isle = (R, tall, o) => fit(shore(R, H + 2), { ...o, fill: tall ? 0.95 : 0.9 });
 /** 第一次進站的起點：貼近母島 */
